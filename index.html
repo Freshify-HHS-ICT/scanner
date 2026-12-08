@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freshify barcode scanner</title>
+<meta name="claude:search" content="Een eenvoudige barcodescanner voor de telefoon in de stijl van de Freshify-app: crème achtergrond, bruine serif-koppen en groene knoppen. Je maakt een foto van de barcode op een product en de pagina toont het barcodenummer en het type barcode, met een lijst van eerdere scans en een kopieerknop. Werkt ook door het nummer handmatig in te typen. Een testtool, vergelijkbaar met een scanner-app.">
+<style>
+/* VOICE: rustig en vriendelijk, zoals de Freshify-app. IDEA: het inlogscherm van Freshify, maar dan een scanner.
+   PICTURE: groot resultaatnummer op een crème kaart. COLOUR: crème, warm bruin, bladgroen. TYPE: Libre Baskerville + Hanken Grotesk.
+   LAYOUT: één smalle kolom, gecentreerd, telefoon eerst. */
+:root{color-scheme:light;--bg:#fffdf8;--ink:#5c3a21;--title:#7a4b2a;--mut:#a5825f;--line:#efe6d6;--card:#fbf6ec;--green:#4f9a3e;--btn:#7cbb66;--btnh:#6aab54;--gbg:#edf6e8;--red:#b0452c;--rbg:#fbece6;--gold:#e9d79a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:480px;margin:0 auto;padding:28px 20px 48px;text-align:center}
+.logo{font:700 24px/1 "Libre Baskerville",Georgia,serif;color:var(--green);display:inline-flex;align-items:center;gap:8px;margin-bottom:18px}
+h1{font:400 clamp(30px,8vw,38px)/1.18 "Libre Baskerville",Georgia,serif;color:var(--title);margin:0;text-wrap:balance}
+.div{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0}
+.div i{display:block;width:70px;height:1px;background:var(--gold)}
+.sub{color:var(--mut);margin:0 auto 24px;font-size:15px;max-width:34ch}
+button,.btn{font:inherit;font-size:16px;min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 20px;cursor:pointer}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<main>
+<div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z" fill="#7cbb66"/><path d="M5 19 14 10" stroke="#fffdf8" stroke-width="1.6" stroke-linecap="round"/></svg>Freshify</div>
+<h1>Scan je product.<br>Zie wat je hebt.</h1>
+<div class="div" aria-hidden="true"><i></i><svg width="12" height="12" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z" fill="#e9c96a"/></svg><i></i></div>
+<p class="sub">Tijdelijke barcodescanner. Maak een foto van de barcode en je krijgt het nummer.</p>
+
+<style>
+.scan{display:block;text-align:center;background:var(--btn);color:#fff;border:0;font:700 18px/60px "Libre Baskerville",Georgia,serif;min-height:60px;border-radius:999px;position:relative;transition:background .2s}.scan:hover{background:var(--btnh)}
+.scan input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.out{margin-top:18px;border:1px solid var(--line);border-radius:20px;padding:20px;background:var(--card);min-height:150px}
+.num{font:700 clamp(26px,8vw,36px)/1.15 "Libre Baskerville",Georgia,serif;color:var(--title);letter-spacing:.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:8px 0}
+.meta{color:var(--mut);font-size:14px}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;margin-right:6px}
+.ok{background:var(--gbg);color:var(--green)}.bad{background:var(--rbg);color:var(--red)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+#preview{display:none;max-width:100%;max-height:180px;border-radius:14px;margin:14px auto 0}
+</style>
+<label class="scan btn">Scan barcode
+  <input id="foto" type="file" accept="image/*" capture="environment">
+</label>
+<div class="out" aria-live="polite">
+  <div class="meta" id="status">Nog niets gescand.</div>
+  <div class="num" id="num"></div>
+  <div id="tags"></div>
+  <div id="server" class="meta" style="margin-top:10px"></div>
+  <div class="row"><button id="kopieer" hidden>Kopieer nummer</button></div>
+  <img id="preview" alt="Laatste foto">
+</div>
+
+<style>
+h2{font:400 20px/1.3 "Libre Baskerville",Georgia,serif;color:var(--title);margin:34px 0 12px}
+.hand{display:flex;gap:10px;flex-wrap:wrap}
+.hand input{flex:1 1 200px;font:16px "Hanken Grotesk",sans-serif;min-height:48px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:0 4px}.hand input::placeholder{color:var(--mut)}
+ol{padding:0;margin:0;list-style:none;border-top:1px solid var(--line)}
+li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;text-align:left;flex-wrap:wrap}
+li code{font:700 15px "Libre Baskerville",Georgia,serif;color:var(--title)}
+li span{color:var(--mut);font-size:13px;white-space:nowrap}
+.tip{color:var(--mut);font-size:14px;margin-top:26px}
+</style>
+<h2>Of typ het nummer zelf</h2>
+<form class="hand" id="handForm">
+  <input id="handNum" inputmode="numeric" placeholder="bijv. 4006381333931" aria-label="Barcodenummer">
+  <button type="submit" style="background:var(--btn);color:#fff;border:0;font-weight:600">Controleer</button>
+</form>
+
+<h2>Eerdere scans</h2>
+<ol id="lijst"><li><span>Nog geen scans.</span></li></ol>
+<div class="row"><button id="wis">Lijst wissen</button></div>
+
+<p class="tip">Tips: houd de barcode recht en scherp in beeld, met genoeg licht. Lukt het niet, ga iets verder weg en probeer opnieuw. Werkt het scannen helemaal niet, typ het nummer dan zelf in om de rest van je code te testen.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+{
+// ===== STAP 2: VERSTUREN NAAR DE DATABASE =====
+// API_URL: de URL die Levi stuurt. Zolang deze leeg is, wordt er niets verstuurd.
+const API_URL = '';
+// maakPayload: de JSON die naar de server gaat (afgesproken met Levi: { barcode }).
+function maakPayload(code) {
+  return { barcode: code };
+}
+// ==============================================
+
+const $ = id => document.getElementById(id);
+const KEY = 'freshify-scans';
+let scans = [];
+try { scans = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { scans = []; }
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+// Controlecijfer voor EAN-8, EAN-13, UPC-A (GTIN)
+function geldig(code){
+  if(!/^\d+$/.test(code) || ![8,12,13,14].includes(code.length)) return null;
+  const d = code.split('').map(Number), check = d.pop();
+  let som = 0;
+  d.reverse().forEach((n,i)=>{ som += n * (i % 2 === 0 ? 3 : 1); });
+  return (10 - som % 10) % 10 === check;
+}
+function soortVan(code){
+  return {8:'EAN-8',12:'UPC-A',13:'EAN-13',14:'GTIN-14'}[code.length] || 'Onbekend';
+}
+
+function toon(code, soort, bron){
+  const ok = geldig(code);
+  $('status').textContent = bron === 'hand' ? 'Handmatig ingevoerd' : 'Gescand';
+  $('num').textContent = code;
+  $('tags').innerHTML =
+    '<span class="tag ok">' + esc(soort) + '</span>' +
+    (ok === null ? '' : ok ? '<span class="tag ok">Controlecijfer klopt</span>' : '<span class="tag bad">Controlecijfer klopt niet</span>');
+  $('kopieer').hidden = false;
+  scans.unshift({code, soort, tijd: new Date().toLocaleString('nl-NL')});
+  scans = scans.slice(0, 30);
+  try { localStorage.setItem(KEY, JSON.stringify(scans)); } catch (e) {}
+  lijst();
+  if (ok !== false) verstuur(code);
+}
+
+// Stuurt de barcode met een POST-verzoek naar de server en leest de statuscode uit
+async function verstuur(code){
+  const vak = $('server');
+  if (!API_URL) { vak.textContent = 'Niet verstuurd: er is nog geen server-URL ingesteld.'; return; }
+  vak.textContent = 'Versturen naar de database...';
+  try {
+    const antwoord = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(maakPayload(code))
+    });
+    if (antwoord.status !== 200) { vak.textContent = 'De server gaf een fout terug (code ' + antwoord.status + ').'; return; }
+    const data = await antwoord.json();   // afgesproken met Levi: { uuid, barcode, naam, merk, nieuw }
+    const id = data.uuid ? ' (id: ' + data.uuid + ')' : '';
+    if (data.nieuw === true) vak.textContent = 'Nieuw product: aangemaakt in de database' + id + '. Vul naam en merk in.';
+    else if (data.nieuw === false) vak.textContent = 'Product is al bekend' + (data.naam ? ': ' + data.naam + (data.merk ? ' (' + data.merk + ')' : '') : '') + id + '.';
+    else vak.textContent = 'Onverwacht antwoord van de server: het veld "nieuw" ontbreekt.';
+  } catch (e) {
+    vak.textContent = 'Kon de server niet bereiken. Staat de server aan en is CORS ingesteld?';
+  }
+}
+
+function fout(tekst){
+  $('status').textContent = tekst;
+  $('num').textContent = '';
+  $('tags').innerHTML = '<span class="tag bad">Niet gelukt</span>';
+  $('kopieer').hidden = true;
+  $('server').textContent = '';
+}
+
+function lijst(){
+  $('lijst').innerHTML = scans.length
+    ? scans.map(s => '<li><code>' + esc(s.code) + '</code><span>' + esc(s.soort) + ' · ' + esc(s.tijd) + '</span></li>').join('')
+    : '<li><span>Nog geen scans.</span></li>';
+}
+
+// Foto verkleinen, dan decoderen (grote telefoonfoto's lezen slecht)
+function verklein(img, max){
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
+async function decodeer(file){
+  if (typeof ZXing === 'undefined') { fout('De scanbibliotheek is niet geladen. Controleer je internet en herlaad de pagina.'); return; }
+  $('status').textContent = 'Bezig met lezen...';
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = async () => {
+    $('preview').src = url; $('preview').style.display = 'block';
+    const hints = new Map();
+    const F = ZXing.BarcodeFormat;
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.QR_CODE]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    const reader = new ZXing.BrowserMultiFormatReader(hints);
+    for (const max of [1280, 900, 1800]) {
+      try {
+        const res = await reader.decodeFromImageUrl(verklein(img, max));
+        const code = res.getText();
+        const naam = (F[res.getBarcodeFormat()] || 'Onbekend').replace('_', '-');
+        toon(code, naam, 'foto');
+        return;
+      } catch (e) { /* volgende formaat proberen */ }
+    }
+    fout('Geen barcode gevonden. Probeer een scherpere foto met de barcode groot in beeld.');
+  };
+  img.onerror = () => fout('Deze foto kan niet worden geopend.');
+  img.src = url;
+}
+
+$('foto').addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeer(f); e.target.value = ''; });
+
+$('handForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = $('handNum').value.replace(/\s/g, '');
+  if (!/^\d{6,14}$/.test(code)) { fout('Typ alleen cijfers: 8, 12 of 13 cijfers.'); return; }
+  toon(code, soortVan(code), 'hand');
+  $('handNum').value = '';
+});
+
+$('kopieer').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('num').textContent); $('kopieer').textContent = 'Gekopieerd'; }
+  catch (e) { $('kopieer').textContent = 'Kopiëren lukt hier niet, selecteer het nummer'; }
+  setTimeout(() => { $('kopieer').textContent = 'Kopieer nummer'; }, 2000);
+});
+
+$('wis').addEventListener('click', () => {
+  scans = []; try { localStorage.removeItem(KEY); } catch (e) {} lijst();
+});
+
+lijst();
+}
+</script>
+</body>
+</html>
